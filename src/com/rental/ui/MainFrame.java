@@ -3,12 +3,16 @@ package com.rental.ui;
 import com.rental.dao.AksesorisDAO;
 import com.rental.dao.KameraDAO;
 import com.rental.dao.PelangganDAO;
+import com.rental.dao.TransaksiSewaDAO;
 import com.rental.model.Aksesoris;
+import com.rental.model.DetailSewa;
 import com.rental.model.Kamera;
 import com.rental.model.Pelanggan;
+import com.rental.model.TransaksiSewa;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -27,6 +31,7 @@ public class MainFrame extends JFrame {
     private final KameraDAO kameraDAO = new KameraDAO();
     private final PelangganDAO pelangganDAO = new PelangganDAO();
     private final AksesorisDAO aksesorisDAO = new AksesorisDAO();
+    private final TransaksiSewaDAO transaksiDAO = new TransaksiSewaDAO();
 
     // Tab Kamera
     private final DefaultTableModel kameraModel = new DefaultTableModel(
@@ -65,9 +70,15 @@ public class MainFrame extends JFrame {
     private final JTextField txtTarifAks = new JTextField(9);
     private final JTextField txtStokAks = new JTextField(5);
 
+    // Tab Transaksi Sewa
+    private final DefaultTableModel transaksiModel = new DefaultTableModel(
+        new Object[]{"ID", "Kode", "Pelanggan", "Tgl Sewa", "Jatuh Tempo", "Status", "Total"}, 0
+    );
+    private final JTable transaksiTable = new JTable(transaksiModel);
+
     public MainFrame() {
         setTitle("UAS PBO - Rental Kamera (JDBC + Swing)");
-        setSize(940, 520);
+        setSize(980, 520);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -75,12 +86,14 @@ public class MainFrame extends JFrame {
         tabs.addTab("Kamera", buildKameraPanel());
         tabs.addTab("Pelanggan", buildPelangganPanel());
         tabs.addTab("Aksesoris", buildAksesorisPanel());
+        tabs.addTab("Transaksi Sewa", buildTransaksiPanel());
 
         add(tabs, BorderLayout.CENTER);
 
         muatKamera();
         muatPelanggan();
         muatAksesoris();
+        muatTransaksi();
     }
 
     private JPanel buildKameraPanel() {
@@ -192,6 +205,76 @@ public class MainFrame extends JFrame {
         btnHapus.addActionListener(e -> hapusAksesoris());
         btnRefresh.addActionListener(e -> muatAksesoris());
 
+        return panel;
+    }
+
+    private JPanel buildTransaksiPanel() {
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
+        JPanel form = new JPanel(new FlowLayout(FlowLayout.LEFT));
+
+        JTextField txtKodeTrx = new JTextField(9);
+        JTextField txtPelangganId = new JTextField(4);
+        JTextField txtKameraId = new JTextField(4);
+        JTextField txtAksId = new JTextField(4);
+        JTextField txtHari = new JTextField(3);
+        JTextField txtSubtotal = new JTextField(8);
+
+        form.add(new JLabel("Kode:"));
+        form.add(txtKodeTrx);
+        form.add(new JLabel("ID Pelanggan:"));
+        form.add(txtPelangganId);
+        form.add(new JLabel("ID Kamera:"));
+        form.add(txtKameraId);
+        form.add(new JLabel("ID Aks:"));
+        form.add(txtAksId);
+        form.add(new JLabel("Hari:"));
+        form.add(txtHari);
+        form.add(new JLabel("Subtotal:"));
+        form.add(txtSubtotal);
+
+        JButton btnBuat = new JButton("Simpan Sewa");
+        JButton btnRefresh = new JButton("Refresh");
+        form.add(btnBuat);
+        form.add(btnRefresh);
+
+        panel.add(form, BorderLayout.NORTH);
+        panel.add(new JScrollPane(transaksiTable), BorderLayout.CENTER);
+
+        btnBuat.addActionListener(e -> {
+            try {
+                int hari = Integer.parseInt(txtHari.getText().trim());
+                LocalDate tglSewa = LocalDate.now();
+
+                TransaksiSewa trx = new TransaksiSewa();
+                trx.setKodeTransaksi(txtKodeTrx.getText().trim());
+                trx.setPelangganId(Integer.parseInt(txtPelangganId.getText().trim()));
+                trx.setTglSewa(tglSewa);
+                trx.setTglJatuhTempo(tglSewa.plusDays(hari));
+
+                DetailSewa det = new DetailSewa();
+                det.setKameraId(Integer.parseInt(txtKameraId.getText().trim()));
+                String aksRaw = txtAksId.getText().trim();
+                det.setAksesorisId(aksRaw.isEmpty() ? null : Integer.parseInt(aksRaw));
+                det.setJumlahHari(hari);
+                det.setSubtotal(new BigDecimal(txtSubtotal.getText().trim()));
+
+                int idBaru = transaksiDAO.buatTransaksi(trx, det);
+                JOptionPane.showMessageDialog(this, "Transaksi tersimpan (ID: " + idBaru + ").");
+                txtKodeTrx.setText("");
+                txtPelangganId.setText("");
+                txtKameraId.setText("");
+                txtAksId.setText("");
+                txtHari.setText("");
+                txtSubtotal.setText("");
+                muatTransaksi();
+                muatKamera();
+                muatAksesoris();
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "Gagal transaksi: " + ex.getMessage());
+            }
+        });
+
+        btnRefresh.addActionListener(e -> muatTransaksi());
         return panel;
     }
 
@@ -368,6 +451,17 @@ public class MainFrame extends JFrame {
             if (aksesorisDAO.deleteById(id)) muatAksesoris();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Gagal menghapus aksesoris: " + ex.getMessage());
+        }
+    }
+
+    private void muatTransaksi() {
+        transaksiModel.setRowCount(0);
+        try {
+            for (String[] row : transaksiDAO.findRiwayat()) {
+                transaksiModel.addRow(row);
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Gagal memuat transaksi: " + ex.getMessage());
         }
     }
 
