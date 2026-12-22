@@ -16,4 +16,4 @@ Aplikasi desktop **Rental Kamera** berbasis Java Swing, JDBC murni, dan MariaDB/
 ## Cara Compile & Jalankan (PowerShell)
 ```powershell
 javac -encoding UTF-8 -cp "lib/*" -d out (Get-ChildItem -Recurse -Filter *.java src\*.java).FullName
-java -cp "out;lib/*" com.rental.ui.MainFrame
+java -cp "out;lib/*" com.rental.ui.LoginFrame
