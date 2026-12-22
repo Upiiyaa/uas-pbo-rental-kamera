@@ -60,8 +60,7 @@ public class TransaksiSewaDAO {
         try (Connection conn = DatabaseConfig.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                BigDecimal total = detail.getSubtotal() != null ? detail.getSubtotal() : BigDecimal.ZERO;
-                trx.setTotalBiaya(total);
+                BigDecimal total = hitungTotalBiaya(trx, detail);
 
                 int trxId;
                 try (PreparedStatement psTrx = conn.prepareStatement(sqlTrx, Statement.RETURN_GENERATED_KEYS)) {
@@ -97,29 +96,52 @@ public class TransaksiSewaDAO {
                 }
 
                 try (PreparedStatement psDet = conn.prepareStatement(sqlDetail)) {
-                    psDet.setInt(1, trxId);
-                    psDet.setInt(2, detail.getKameraId());
-                    if (detail.getAksesorisId() != null) {
-                        psDet.setInt(3, detail.getAksesorisId());
-                    } else {
-                        psDet.setNull(3, Types.INTEGER);
-                    }
-                    psDet.setInt(4, detail.getJumlahHari());
-                    psDet.setBigDecimal(5, total);
+                    bindDetailTransaksi(psDet, trxId, detail, total);
                     psDet.executeUpdate();
                 }
 
                 conn.commit();
                 return trxId;
             } catch (Exception ex) {
-                conn.rollback();
+                try {
+                    if (!conn.isClosed()) {
+                        conn.rollback();
+                    }
+                } catch (SQLException rollbackEx) {
+                    ex.addSuppressed(rollbackEx);
+                }
                 if (ex instanceof SQLException sqlEx) {
                     throw sqlEx;
                 }
                 throw new SQLException("Transaksi dibatalkan: " + ex.getMessage(), ex);
             } finally {
-                conn.setAutoCommit(true);
+                try {
+                    if (!conn.isClosed()) {
+                        conn.setAutoCommit(true);
+                    }
+                } catch (SQLException ignored) {
+                    // Biarkan koneksi ditutup oleh try-with-resources
+                }
             }
         }
+    }
+
+    private BigDecimal hitungTotalBiaya(TransaksiSewa trx, DetailSewa detail) {
+        BigDecimal total = detail.getSubtotal() != null ? detail.getSubtotal() : BigDecimal.ZERO;
+        trx.setTotalBiaya(total);
+        return total;
+    }
+
+    private void bindDetailTransaksi(PreparedStatement psDet, int trxId, DetailSewa detail, BigDecimal total)
+            throws SQLException {
+        psDet.setInt(1, trxId);
+        psDet.setInt(2, detail.getKameraId());
+        if (detail.getAksesorisId() != null) {
+            psDet.setInt(3, detail.getAksesorisId());
+        } else {
+            psDet.setNull(3, Types.INTEGER);
+        }
+        psDet.setInt(4, detail.getJumlahHari());
+        psDet.setBigDecimal(5, total);
     }
 }
