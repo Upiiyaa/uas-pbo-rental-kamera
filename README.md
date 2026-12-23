@@ -5,6 +5,7 @@ NIM: 202553047 (Digit terakhir 7)
 Aplikasi desktop **Rental Kamera** berbasis Java Swing, JDBC murni, dan MariaDB/MySQL (XAMPP).
 
 ## Fitur Utama
+- Login admin (`LoginFrame`) sebelum masuk ke menu utama (`MainFrame`)
 - CRUD data **Kamera**, **Pelanggan**, dan **Aksesoris**
 - Pencatatan **Transaksi Sewa** beserta pembaruan status/stok di database
 
